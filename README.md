@@ -119,15 +119,16 @@ stlstar FUNCTION "FORMULA" TIME SIGNAL... [--epsilon E] [--exact]
 | `--epsilon E` | precision of the robustness, relative to its value (default `0.01`, i.e. 1%) |
 | `--exact` | also run the reference monitor and print its result, for comparison |
 
+For the Boolean monitors, `holds on` lists the sample times where the formula holds, as maximal time intervals. The formula holds on the trace (at its first sample) when the first interval starts at the first timestamp.
+
 ```bash
 ./stlstar monitor_one "F[0,4] a*. G ((a - a* <= 0.05) && (a* - a <= 0.05))" 1 "0 0.6 1.15 1.05 0.98 1.0 1.0 1.0"
-# holds at t0 : YES
 # holds on    : [0, 7]
-# (8 samples, 0.1 ms)
+# (8 samples, 160.0 us)
 
 ./stlstar robustness_one "G[0,3] a*. F[0,2] (a - a* >= 0)" 1 "0 0.5 1.2 2.0 2.8 3.5" --exact
 # robustness  : in [1.19629, 1.20313]  (epsilon = 0.01, 12 Boolean monitor calls)
-# (6 samples, 0.1 ms)
+# (6 samples, 266.0 us)
 # exact value : 1.2  (reference monitor)
 ```
 
@@ -136,17 +137,18 @@ stlstar FUNCTION "FORMULA" TIME SIGNAL... [--epsilon E] [--exact]
 ```bash
 ./stlstar monitor_one "x*. F[0,2] ((x - x* >= 1) && (x <= z))" 1 "1 2 4 3 5" "3 3 4.5 4.5 4.5"
 #                                                                x            z
-# holds at t0 : YES
 # holds on    : [0, 1]
-# (5 samples, 0.1 ms)
+# (5 samples, 260.8 us)
 ```
 
-Swapping the two lists gives a different trace, and here a different answer (`NO`). With a missing list, the tool reports how many signals the formula needs:
+Swapping the two lists gives a different trace, and here a different answer (`holds on    : (nowhere)`). With a missing list, the tool reports how many signals the formula needs:
 
 ```bash
 ./stlstar monitor_one "x*. F[0,2] ((x - x* >= 1) && (x <= z))" 1 "1 2 4 3 5"
 # error: The formula uses 2 signal(s) (x, z) but the trace has 1; give one signal per letter, in alphabetical order of the letters
 ```
+
+The last line gives the number of samples and the run time of the monitor (parsing the formula, building the trace and monitoring; not reading the input, printing, or the reference monitor of `--exact`), in microseconds (`us`), milliseconds or seconds. Times depend on the machine.
 
 `stlstar --help` prints the usage. On an error (syntax, wrong number of signals, a non-STL\*₁ formula given to `monitor_one`, …) the tool prints the library's message and exits with code 1.
 

@@ -55,6 +55,16 @@ std::vector<double> read_numbers(const std::string& arg) {
     return values;
 }
 
+// Run time in a readable unit: microseconds below 1 ms, milliseconds below
+// 1 s, seconds above.
+std::string format_time(double ms) {
+    char buf[32];
+    if (ms < 1.0)         std::snprintf(buf, sizeof buf, "%.1f us", ms * 1000.0);
+    else if (ms < 1000.0) std::snprintf(buf, sizeof buf, "%.1f ms", ms);
+    else                  std::snprintf(buf, sizeof buf, "%.2f s", ms / 1000.0);
+    return buf;
+}
+
 void print_intervals(const Intervals& intervals) {
     if (intervals.empty()) std::printf(" (nowhere)");
     for (std::size_t i = 0; i < intervals.size() && i < 8; ++i)
@@ -104,16 +114,14 @@ int main(int argc, char** argv) {
                 one ? (uniform ? monitor_one(formula, signal, time[0]) : monitor_one(formula, signal, time))
                     : (uniform ? monitor_general(formula, signal, time[0]) : monitor_general(formula, signal, time));
             const double ms = elapsed_ms();
-            std::printf("holds at t0 : %s\n", r.holds_at_start ? "YES" : "NO");
             std::printf("holds on    :");
             print_intervals(r.intervals);
-            std::printf("(%zu samples, %.1f ms)\n", samples, ms);
+            std::printf("(%zu samples, %s)\n", samples, format_time(ms).c_str());
             if (exact) {
                 const Formula f = parse_formula(formula);
                 const Intervals ref = one ? boolean_monitor_one_naive(f, trace)
                                           : boolean_monitor_general_naive(f, trace);
-                const bool ref_start = !ref.empty() && ref.front().lo == trace.timestamp(0);
-                std::printf("reference   : %s at t0, holds on", ref_start ? "YES" : "NO");
+                std::printf("reference   : holds on");
                 print_intervals(ref);
             }
         } else if (function == "robustness_one" || function == "robustness_general") {
@@ -126,7 +134,7 @@ int main(int argc, char** argv) {
             const double ms = elapsed_ms();
             std::printf("robustness  : in [%g, %g]  (epsilon = %g, %d Boolean monitor calls)\n",
                         r.lo, r.hi, epsilon, r.monitor_calls);
-            std::printf("(%zu samples, %.1f ms)\n", samples, ms);
+            std::printf("(%zu samples, %s)\n", samples, format_time(ms).c_str());
             if (exact) {
                 const Formula f = parse_formula(formula);
                 const double value = one ? robustness_monitor_one_naive(f, trace)
