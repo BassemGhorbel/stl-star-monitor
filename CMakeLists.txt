@@ -8,8 +8,9 @@ if (NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
-option(STL_STAR_BUILD_TESTS    "Build the test programs" ON)
-option(STL_STAR_BUILD_EXAMPLES "Build the example programs" ON)
+option(STL_STAR_BUILD_TOOL     "Build the stlstar command-line tool" ON)
+option(STL_STAR_BUILD_EXAMPLES "Build the example programs" OFF)
+option(STL_STAR_BUILD_TESTS    "Build the test programs" OFF)
 
 if (MSVC)
     add_compile_options(/W4)
@@ -34,6 +35,14 @@ add_library(stl_star
     src/naive_monitors.cpp          # reference monitors, used to cross-check the fast ones
 )
 target_include_directories(stl_star PUBLIC include)
+
+# ---------------------------------------------------------------------------
+# Command-line tool
+# ---------------------------------------------------------------------------
+if (STL_STAR_BUILD_TOOL)
+    add_executable(stlstar tools/stlstar.cpp)
+    target_link_libraries(stlstar PRIVATE stl_star)
+endif()
 
 # ---------------------------------------------------------------------------
 # Examples

@@ -17,7 +17,7 @@ Both questions are answered by our algorithms. Each monitor also has a simple **
 ## Contents
 
 1. [Quick start](#quick-start)
-2. [Build and test](#build-and-test)
+2. [Build and test](#build-and-test) (and the [command-line tool](#command-line-tool))
 3. [Inputs and outputs](#inputs-and-outputs)
 4. [Writing formulas](#writing-formulas)
 5. [Semantics](#semantics)
@@ -85,19 +85,70 @@ Requirements: CMake 3.14 or newer and a C++17 compiler (GCC, Clang or MSVC).
 mkdir build && cd build
 cmake ..                # Release by default
 cmake --build .
+```
+
+This builds the library and the command-line tool `stlstar` (see [Command-line tool](#command-line-tool)). These commands only compile; they do not run anything.
+
+The examples and the tests are **not built by default**. To build them, pass these options to the `cmake ..` command above:
+
+```bash
+cmake .. -DSTL_STAR_BUILD_EXAMPLES=ON -DSTL_STAR_BUILD_TESTS=ON
+cmake --build .
 ./examples              # usage examples of every monitor
 ctest                   # runs the 5 test programs (about 30 seconds)
 ```
 
-The examples and tests are optional. Both are built by default. To build only the library, pass these two options to the `cmake ..` command above:
-
-```bash
-cmake .. -DSTL_STAR_BUILD_EXAMPLES=OFF -DSTL_STAR_BUILD_TESTS=OFF
-```
-
-The options are defined in [`CMakeLists.txt`](CMakeLists.txt).
+Either option can be turned on alone. To skip the command-line tool, pass `-DSTL_STAR_BUILD_TOOL=OFF`. The options are defined in [`CMakeLists.txt`](CMakeLists.txt).
 
 To use the library, link against the `stl_star` target and include `stl_star/stl_star_monitor.h`. [`examples/examples.cpp`](examples/examples.cpp) shows every function in use: both Boolean monitors, non-uniform traces, robustness, error handling and the low-level API.
+
+### Command-line tool
+
+`stlstar` calls the four one-call functions from the terminal, so formulas can be monitored without writing C++:
+
+```
+stlstar FUNCTION "FORMULA" TIME SIGNAL... [--epsilon E] [--exact]
+```
+
+| Argument | Meaning |
+|---|---|
+| `FUNCTION` | `monitor_one`, `monitor_general`, `robustness_one` or `robustness_general` |
+| `FORMULA` | the formula, in quotes (see [Writing formulas](#writing-formulas)) |
+| `TIME` | one number: the sampling period `dt`. Several numbers in quotes, or `@file`: the timestamps |
+| `SIGNAL` | the values of one signal, in quotes (`"0 0.5 1.2"`) or `@file` (numbers separated by spaces or new lines). One `SIGNAL` per letter of the formula, in alphabetical order |
+| `--epsilon E` | precision of the robustness, relative to its value (default `0.01`, i.e. 1%) |
+| `--exact` | also run the reference monitor and print its result, for comparison |
+
+```bash
+./stlstar monitor_one "F[0,4] a*. G ((a - a* <= 0.05) && (a* - a <= 0.05))" 1 "0 0.6 1.15 1.05 0.98 1.0 1.0 1.0"
+# holds at t0 : YES
+# holds on    : [0, 7]
+# (8 samples, 0.1 ms)
+
+./stlstar robustness_one "G[0,3] a*. F[0,2] (a - a* >= 0)" 1 "0 0.5 1.2 2.0 2.8 3.5" --exact
+# robustness  : in [1.19629, 1.20313]  (epsilon = 0.01, 12 Boolean monitor calls)
+# (6 samples, 0.1 ms)
+# exact value : 1.2  (reference monitor)
+```
+
+**Several signals.** Give one quoted list per letter of the formula, in alphabetical order of the letters. All lists must have the same length. In the formula below, a speed `x` must rise by 1 within 2 time units and stay below a limit `z`. The letters are `x` and `z`, so the first list is `x` and the second is `z`:
+
+```bash
+./stlstar monitor_one "x*. F[0,2] ((x - x* >= 1) && (x <= z))" 1 "1 2 4 3 5" "3 3 4.5 4.5 4.5"
+#                                                                x            z
+# holds at t0 : YES
+# holds on    : [0, 1]
+# (5 samples, 0.1 ms)
+```
+
+Swapping the two lists gives a different trace, and here a different answer (`NO`). With a missing list, the tool reports how many signals the formula needs:
+
+```bash
+./stlstar monitor_one "x*. F[0,2] ((x - x* >= 1) && (x <= z))" 1 "1 2 4 3 5"
+# error: The formula uses 2 signal(s) (x, z) but the trace has 1; give one signal per letter, in alphabetical order of the letters
+```
+
+`stlstar --help` prints the usage. On an error (syntax, wrong number of signals, a non-STL\*₁ formula given to `monitor_one`, …) the tool prints the library's message and exits with code 1.
 
 ---
 
@@ -414,6 +465,8 @@ src/
   *.cpp                                 implementations of the headers above
   monitor_common.h/.cpp                 internals shared by our monitors
   robustness_common.h                   the bisection shared by both robustness monitors
+tools/
+  stlstar.cpp                           command-line tool for the four one-call functions
 examples/
   examples.cpp                          how to use every monitor
 tests/
@@ -437,7 +490,7 @@ Our monitors were tested against the reference monitors:
 - **Boolean monitors:** our results and the reference results **match exactly on every test**.
 - **Robustness monitors:** our results are approximations. On every test, the reference monitor's exact robustness lies inside the returned bracket, and the bracket is as narrow as `epsilon` requires.
 
-The reference monitors are in turn checked against an independent evaluator of the semantics in the tests, called the oracle. Every test program returns a non-zero exit code on failure, and `ctest` runs all five.
+The reference monitors are in turn checked against an independent evaluator of the semantics in the tests, called the oracle. Every test program returns a non-zero exit code on failure, and `ctest` runs all five (build them with `-DSTL_STAR_BUILD_TESTS=ON`, see [Build and test](#build-and-test)).
 
 1. **Corner cases.** About 130 chosen formulas and traces are run through our monitors and the reference monitors. They cover:
    - every operator, including all four kinds of until;

@@ -7,7 +7,8 @@
 //   5. Errors
 //   6. Low-level API: parsed formulas, traces, formulas built in code
 //
-// Build with the library (target `examples`) and run it.
+// Build with the library (target `examples`, configure with
+// -DSTL_STAR_BUILD_EXAMPLES=ON) and run it.
 #include "stl_star/stl_star_monitor.h"
 #include "stl_star/naive_monitors.h"
 
